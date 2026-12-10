@@ -1,34 +1,33 @@
--- UNBOXING HUB V6
--- Correcao: nas versoes 3, 4 e 5 o codigo usava "..." dentro de
--- uma funcao aninhada (dentro do pcall), o que da erro de
--- compilacao e o script nem comecava. Aqui os argumentos sao
--- guardados numa tabela antes do pcall.
+-- UNBOXING HUB V8 - SO CAIXA, NA AREA ATUAL
+-- Sem ovo, sem venda, sem teleporte.
+-- Ataca so as caixas perto de voce, nao vai para outra area.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 local StarterGui = game:GetService("StarterGui")
 local LocalPlayer = Players.LocalPlayer
 
-StarterGui:SetCore("SendNotification", {Title = "Hub V6", Text = "Menu aberto", Duration = 5})
+StarterGui:SetCore("SendNotification", {Title = "Hub V8", Text = "Menu aberto", Duration = 5})
 
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-local old = PlayerGui:FindFirstChild("HubV6")
+local old = PlayerGui:FindFirstChild("HubV8")
 if old then old:Destroy() end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "HubV6"
+gui.Name = "HubV8"
 gui.ResetOnSpawn = false
 gui.Parent = PlayerGui
 
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 320, 0, 300)
-main.Position = UDim2.new(0.5, -160, 0.5, -150)
+main.Size = UDim2.new(0, 320, 0, 180)
+main.Position = UDim2.new(0.5, -160, 0.5, -90)
 main.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
 main.Parent = gui
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, 0, 0, 40)
 title.BackgroundTransparency = 1
-title.Text = "UNBOXING HUB V6"
+title.Text = "UNBOXING HUB V8 - CAIXAS"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.TextSize = 18
 title.Font = Enum.Font.GothamBold
@@ -48,20 +47,21 @@ local function makeButton(text, y, callback)
     return b
 end
 
-local function findRemote(names)
-    for _, name in ipairs(names) do
-        local r = ReplicatedStorage:FindFirstChild(name, true)
-        if r and (r:IsA("RemoteEvent") or r:IsA("RemoteFunction")) then
-            return r
+local function getNet(path)
+    local cur = ReplicatedStorage
+    for part in string.gmatch(path, "[^.]+") do
+        cur = cur:FindFirstChild(part)
+        if not cur then
+            return nil
         end
     end
-    return nil
+    return cur
 end
 
-local function fire(names, ...)
+local function fireNet(path, ...)
     local args = {...}
     local n = select("#", ...)
-    local remote = findRemote(names)
+    local remote = getNet(path)
     if not remote then
         return false
     end
@@ -75,12 +75,68 @@ local function fire(names, ...)
     return true
 end
 
-local autoBox = false
-local autoEgg = false
+local function getHRP()
+    local char = LocalPlayer.Character
+    if not char then
+        return nil
+    end
+    return char:FindFirstChild("HumanoidRootPart")
+end
 
-makeButton("ABRIR CAIXA 1x", 50, function()
-    fire({"OpenBox", "Unbox", "OpenCrate", "Open", "BoxOpen"}, "Caixa Comum")
-    StarterGui:SetCore("SendNotification", {Title = "Caixa", Text = "Tentando abrir", Duration = 3})
+local function findNearestBox()
+    local hrp = getHRP()
+    if not hrp then
+        return nil, nil
+    end
+    local best = nil
+    local bestPos = nil
+    local bestDist = 150
+    for _, d in ipairs(Workspace:GetDescendants()) do
+        if d:IsA("BasePart") then
+            local name = d.Name
+            local parentName = ""
+            if d.Parent then
+                parentName = d.Parent.Name
+            end
+            if string.find(name, "Box", 1, true) or string.find(parentName, "Box", 1, true) then
+                local dist = (d.Position - hrp.Position).Magnitude
+                if dist < bestDist then
+                    bestDist = dist
+                    best = d
+                    bestPos = d.Position
+                end
+            end
+        end
+    end
+    return best, bestPos
+end
+
+local function attackOnce()
+    local box, pos = findNearestBox()
+    local hrp = getHRP()
+    if box and pos and hrp then
+        if (pos - hrp.Position).Magnitude > 12 then
+            hrp.CFrame = CFrame.new(pos.X, pos.Y + 3, pos.Z + 6)
+        end
+        pcall(function()
+            fireNet("Net.Boxes.Focus", box)
+        end)
+        task.wait(0.1)
+    end
+    fireNet("Net.Boxes.Attack")
+    fireNet("Net.Boxes.ClickCount")
+    return box ~= nil
+end
+
+local autoBox = false
+
+makeButton("ATACAR CAIXA 1x", 50, function()
+    local ok = attackOnce()
+    if ok then
+        StarterGui:SetCore("SendNotification", {Title = "Caixa", Text = "Atacando a caixa mais proxima", Duration = 3})
+    else
+        StarterGui:SetCore("SendNotification", {Title = "Caixa", Text = "Nenhuma caixa perto de voce", Duration = 3})
+    end
 end)
 
 local btnAutoBox = makeButton("AUTO CAIXA: OFF", 96, function() end)
@@ -95,44 +151,13 @@ btnAutoBox.MouseButton1Click:Connect(function()
     end
 end)
 
-makeButton("TELEPORTAR", 142, function()
-    local char = LocalPlayer.Character
-    if char then
-        local hrp = char:FindFirstChild("HumanoidRootPart")
-        if hrp then
-            hrp.CFrame = CFrame.new(200, 10, 0)
-        end
-    end
-    StarterGui:SetCore("SendNotification", {Title = "Teleporte", Text = "Teleportado", Duration = 3})
-end)
-
-makeButton("ABRIR OVO 1x", 188, function()
-    fire({"HatchEgg", "OpenEgg", "BuyEgg", "Hatch", "EggOpen"}, "Ovo Comum", 1)
-    StarterGui:SetCore("SendNotification", {Title = "Ovo", Text = "Tentando abrir", Duration = 3})
-end)
-
-local btnAutoEgg = makeButton("AUTO OVO: OFF", 234, function() end)
-btnAutoEgg.MouseButton1Click:Connect(function()
-    autoEgg = not autoEgg
-    if autoEgg then
-        btnAutoEgg.Text = "AUTO OVO: ON"
-        btnAutoEgg.BackgroundColor3 = Color3.fromRGB(40, 180, 90)
-    else
-        btnAutoEgg.Text = "AUTO OVO: OFF"
-        btnAutoEgg.BackgroundColor3 = Color3.fromRGB(180, 60, 60)
-    end
-end)
-
 task.spawn(function()
     while true do
-        task.wait(1)
+        task.wait(0.35)
         if autoBox then
-            fire({"OpenBox", "Unbox", "OpenCrate", "Open", "BoxOpen"}, "Caixa Comum")
-        end
-        if autoEgg then
-            fire({"HatchEgg", "OpenEgg", "BuyEgg", "Hatch", "EggOpen"}, "Ovo Comum", 1)
+            attackOnce()
         end
     end
 end)
 
-print("Hub V6 criado")
+print("Hub V8 criado")
