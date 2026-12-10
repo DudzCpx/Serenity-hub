@@ -1,15 +1,14 @@
---============================================================
--- UNBOXING SIMULATOR - VERSÃO 2 (SEM RAYFIELD)
--- Esta versão NÃO depende de site externo, por isso abre
--- mesmo quando o Rayfield falha / o executor bloqueia HttpGet
--- Como usar:
---  1. Entre no Unboxing Simulator no Roblox
---  2. Abra seu executor (Delta, Fluxus, Arceus, etc.)
---  3. Cole TODO este arquivo e clique em Executar / Play
---  4. Se não aparecer nada em 5 segundos, execute de novo
---  5. RightShift abre/fecha o menu | arraste pelo título
---============================================================
-print("[Hub V2] Iniciando...")
+-- UNBOXING SIMULATOR - VERSÃO 3 (CORRIGIDA PARA CELULAR)
+-- Correções da v2:
+-- 1. Interface agora vai para o PlayerGui, não para o CoreGui/gethui,
+--    que muitos executores de celular bloqueiam e aí não abria nada.
+-- 2. Tamanho menor, feito para tela de celular.
+-- 3. Botão flutuante "HUB" na tela para abrir/fechar o menu,
+--    porque no celular não tem tecla RightShift.
+-- 4. Teste visual imediato: aparece "HUB ABRIU!" assim que executa.
+if not game:IsLoaded() then game.Loaded:Wait() end
+task.wait(1)
+print("[Hub V3] Iniciando...")
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,11 +19,7 @@ local VirtualUser = game:GetService("VirtualUser")
 local LocalPlayer = Players.LocalPlayer
 
 pcall(function()
-    StarterGui:SetCore("SendNotification", {
-        Title = "Hub V2 carregado!",
-        Text = "Se você viu isso, o script abriu.",
-        Duration = 5
-    })
+    StarterGui:SetCore("SendNotification", {Title = "Hub V3 carregado!", Text = "Menu aberto na tela.", Duration = 5})
 end)
 
 LocalPlayer.Idled:Connect(function()
@@ -32,22 +27,16 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
---============================================================
--- CONFIG / REMOTES
---============================================================
 getgenv().AutoBox = false
 getgenv().AutoEgg = false
 getgenv().SelectedBox = "Caixa Comum"
 getgenv().SelectedEgg = "Ovo Comum"
-getgenv().SelectedWorld = "Mundo Inicial"
 
 local function FindRemote(names)
     for _, folder in ipairs({ReplicatedStorage, Workspace}) do
         for _, name in ipairs(names) do
             local r = folder:FindFirstChild(name, true)
-            if r and (r:IsA("RemoteEvent") or r:IsA("RemoteFunction")) then
-                return r
-            end
+            if r and (r:IsA("RemoteEvent") or r:IsA("RemoteFunction")) then return r end
         end
     end
     return nil
@@ -74,41 +63,39 @@ local function GetHRP()
 end
 
 local function Notify(title, text)
-    pcall(function()
-        StarterGui:SetCore("SendNotification", {Title = title, Text = text, Duration = 3})
-    end)
-    print("[Hub V2] " .. title .. " - " .. text)
+    pcall(function() StarterGui:SetCore("SendNotification", {Title = title, Text = text, Duration = 3}) end)
 end
 
---============================================================
--- INTERFACE NATIVA (não precisa de internet)
---============================================================
--- Remove hub antigo se existir
+-- INTERFACE NO PLAYERGUI (funciona no celular)
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 pcall(function()
-    local old = game:GetService("CoreGui"):FindFirstChild("UnboxingHubV2")
+    local old = PlayerGui:FindFirstChild("UnboxingHubV3")
     if old then old:Destroy() end
 end)
-pcall(function()
-    local old2 = LocalPlayer.PlayerGui:FindFirstChild("UnboxingHubV2")
-    if old2 then old2:Destroy() end
-end)
-
-local parentGui
-local okHui, hui = pcall(gethui)
-if okHui and hui then parentGui = hui
-elseif pcall(function() return game:GetService("CoreGui") end) then parentGui = game:GetService("CoreGui")
-else parentGui = LocalPlayer:WaitForChild("PlayerGui") end
 
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "UnboxingHubV2"
+ScreenGui.Name = "UnboxingHubV3"
 ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ScreenGui.Parent = parentGui
+ScreenGui.Parent = PlayerGui
+
+-- Botão flutuante para abrir/fechar
+local FloatBtn = Instance.new("TextButton")
+FloatBtn.Size = UDim2.new(0, 60, 0, 60)
+FloatBtn.Position = UDim2.new(1, -75, 0, 15)
+FloatBtn.BackgroundColor3 = Color3.fromRGB(90, 90, 200)
+FloatBtn.Text = "HUB"
+FloatBtn.TextColor3 = Color3.white
+FloatBtn.TextSize = 16
+FloatBtn.Font = Enum.Font.GothamBold
+FloatBtn.Parent = ScreenGui
+Instance.new("UICorner", FloatBtn).CornerRadius = UDim.new(1, 0)
 
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.new(0, 520, 0, 380)
-Main.Position = UDim2.new(0.5, -260, 0.5, -190)
+Main.Size = UDim2.new(0, 420, 0, 340)
+Main.Position = UDim2.new(0.5, -210, 0.5, -170)
 Main.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
 Main.BorderSizePixel = 0
 Main.Active = true
@@ -116,20 +103,24 @@ Main.Draggable = true
 Main.Parent = ScreenGui
 Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
 
+FloatBtn.MouseButton1Click:Connect(function()
+    Main.Visible = not Main.Visible
+end)
+
 local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, -50, 0, 45)
-Title.Position = UDim2.new(0, 15, 0, 0)
+Title.Size = UDim2.new(1, -50, 0, 40)
+Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "📦 UNBOXING SIMULATOR  |  HUB V2"
+Title.Text = "📦 UNBOXING HUB V3 - ABRIU!"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
-Title.TextSize = 18
+Title.TextSize = 17
 Title.Font = Enum.Font.GothamBold
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.Parent = Main
 
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 32, 0, 32)
-CloseBtn.Position = UDim2.new(1, -40, 0, 7)
+CloseBtn.Position = UDim2.new(1, -40, 0, 5)
 CloseBtn.BackgroundColor3 = Color3.fromRGB(220, 60, 60)
 CloseBtn.Text = "X"
 CloseBtn.TextColor3 = Color3.white
@@ -137,18 +128,17 @@ CloseBtn.TextSize = 16
 CloseBtn.Font = Enum.Font.GothamBold
 CloseBtn.Parent = Main
 Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 8)
-CloseBtn.MouseButton1Click:Connect(function() ScreenGui:Destroy() end)
+CloseBtn.MouseButton1Click:Connect(function() Main.Visible = false end)
 
--- Abas
 local TabBar = Instance.new("Frame")
-TabBar.Size = UDim2.new(1, -20, 0, 38)
-TabBar.Position = UDim2.new(0, 10, 0, 50)
+TabBar.Size = UDim2.new(1, -20, 0, 36)
+TabBar.Position = UDim2.new(0, 10, 0, 44)
 TabBar.BackgroundTransparency = 1
 TabBar.Parent = Main
 
 local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, -20, 1, -100)
-Content.Position = UDim2.new(0, 10, 0, 95)
+Content.Size = UDim2.new(1, -20, 1, -90)
+Content.Position = UDim2.new(0, 10, 0, 86)
 Content.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
 Content.BorderSizePixel = 0
 Content.Parent = Main
@@ -181,12 +171,11 @@ end
 local PageBox = CreatePage("Caixas")
 local PageWorld = CreatePage("Mundos")
 local PageEgg = CreatePage("Ovos")
-local PageExtra = CreatePage("Extra")
 ShowPage("Caixas")
 
 local function CreateTabButton(text, pageName, x)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0, 115, 1, 0)
+    b.Size = UDim2.new(0, 120, 1, 0)
     b.Position = UDim2.new(0, x, 0, 0)
     b.BackgroundColor3 = Color3.fromRGB(90, 90, 200)
     b.Text = text
@@ -199,11 +188,9 @@ local function CreateTabButton(text, pageName, x)
     return b
 end
 CreateTabButton("📦 Caixas", "Caixas", 0)
-CreateTabButton("🌍 Mundos", "Mundos", 120)
-CreateTabButton("🥚 Ovos", "Ovos", 240)
-CreateTabButton("⚙️ Extra", "Extra", 360)
+CreateTabButton("🌍 Mundos", "Mundos", 128)
+CreateTabButton("🥚 Ovos", "Ovos", 256)
 
--- Helpers de UI
 local function Label(parent, text)
     local l = Instance.new("TextLabel")
     l.Size = UDim2.new(1, -10, 0, 26)
@@ -243,21 +230,15 @@ local function ToggleButton(parent, text, getState, setState)
             b.BackgroundColor3 = Color3.fromRGB(180, 60, 60)
         end
     end
-    b.MouseButton1Click:Connect(function()
-        setState(not getState())
-        refresh()
-    end)
+    b.MouseButton1Click:Connect(function() setState(not getState()) refresh() end)
     refresh()
     return b
 end
 
---============================================================
--- ABA CAIXAS
---============================================================
-Label(PageBox, "Caixa selecionada: (toque numa abaixo)")
+-- CAIXAS
+Label(PageBox, "Toque na caixa para escolher:")
 local BoxLabel = Label(PageBox, "📦 Atual: Caixa Comum")
-local boxes = {"Caixa Comum", "Caixa Rara", "Caixa Épica", "Caixa Lendária", "Caixa Mítica"}
-for _, name in ipairs(boxes) do
+for _, name in ipairs({"Caixa Comum", "Caixa Rara", "Caixa Épica", "Caixa Lendária", "Caixa Mítica"}) do
     Button(PageBox, "📦 " .. name, function()
         getgenv().SelectedBox = name
         BoxLabel.Text = "📦 Atual: " .. name
@@ -271,13 +252,11 @@ end)
 Button(PageBox, "📦📦 ABRIR 10x", function()
     for i = 1, 10 do Fire(Remotes.OpenBox, getgenv().SelectedBox) task.wait(0.5) end
 end)
-ToggleButton(PageBox, "🔁 AUTO ABRIR CAIXA SOZINHO",
+ToggleButton(PageBox, "🔁 AUTO ABRIR CAIXA",
     function() return getgenv().AutoBox end,
     function(v) getgenv().AutoBox = v end)
 
---============================================================
--- ABA MUNDOS
---============================================================
+-- MUNDOS
 Label(PageWorld, "Toque no mundo para teleportar:")
 local Worlds = {
     ["Mundo Inicial"] = CFrame.new(0, 10, 0),
@@ -303,13 +282,10 @@ for name in pairs(Worlds) do
     Button(PageWorld, "🌍 " .. name, function() TeleportToWorld(name) end)
 end
 
---============================================================
--- ABA OVOS
---============================================================
-Label(PageEgg, "Ovo selecionado: (toque num abaixo)")
+-- OVOS
+Label(PageEgg, "Toque no ovo para escolher:")
 local EggLabel = Label(PageEgg, "🥚 Atual: Ovo Comum")
-local eggs = {"Ovo Comum", "Ovo Raro", "Ovo Épico", "Ovo Lendário", "Ovo Dourado", "Ovo de Diamante"}
-for _, name in ipairs(eggs) do
+for _, name in ipairs({"Ovo Comum", "Ovo Raro", "Ovo Épico", "Ovo Lendário", "Ovo Dourado", "Ovo de Diamante"}) do
     Button(PageEgg, "🥚 " .. name, function()
         getgenv().SelectedEgg = name
         EggLabel.Text = "🥚 Atual: " .. name
@@ -320,7 +296,7 @@ Button(PageEgg, "🥚 ABRIR 1 OVO AGORA", function()
     Fire(Remotes.HatchEgg, getgenv().SelectedEgg, 1)
     Notify("Ovo", "Abrindo: " .. getgenv().SelectedEgg)
 end)
-ToggleButton(PageEgg, "🔁 AUTO OVO (sem parar)",
+ToggleButton(PageEgg, "🔁 AUTO OVO",
     function() return getgenv().AutoEgg end,
     function(v) getgenv().AutoEgg = v end)
 Button(PageEgg, "💸 Vender pets", function()
@@ -328,27 +304,7 @@ Button(PageEgg, "💸 Vender pets", function()
     Notify("Venda", "Comando de venda enviado")
 end)
 
---============================================================
--- ABA EXTRA
---============================================================
-Label(PageExtra, "Extras:")
-Button(PageExtra, "🏃 Velocidade 100", function()
-    local hum = (LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()):FindFirstChildOfClass("Humanoid")
-    if hum then hum.WalkSpeed = 100 end
-end)
-Button(PageExtra, "🏃 Velocidade normal (16)", function()
-    local hum = (LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()):FindFirstChildOfClass("Humanoid")
-    if hum then hum.WalkSpeed = 16 end
-end)
-Button(PageExtra, "🔄 Re-executar / Recarregar Hub", function()
-    Notify("Hub", "Feche e execute o script de novo")
-end)
-Label(PageExtra, "RightShift = esconder/mostrar o menu")
-Label(PageExtra, "Arraste o menu pelo título para mover")
-
---============================================================
--- LOOPS AUTOMÁTICOS
---============================================================
+-- LOOPS
 task.spawn(function()
     while true do
         task.wait(0.5)
@@ -382,7 +338,6 @@ task.spawn(function()
     end
 end)
 
--- RightShift esconde/mostra
 UserInputService.InputBegan:Connect(function(input, gpe)
     if gpe then return end
     if input.KeyCode == Enum.KeyCode.RightShift then
@@ -390,5 +345,5 @@ UserInputService.InputBegan:Connect(function(input, gpe)
     end
 end)
 
-Notify("Hub V2 pronto!", "Menu aberto na tela. RightShift esconde/mostra.")
-print("[Hub V2] Interface criada com sucesso!")
+Notify("Hub V3 pronto!", "Menu aberto na tela. Toque em HUB para esconder/mostrar.")
+print("[Hub V3] Interface criada com sucesso!")
